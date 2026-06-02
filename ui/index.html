@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9CJ Corp — Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Press+Start+2P&family=Sarabun:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #0a0c10;
+  --bg2:      #0f1218;
+  --bg3:      #161b24;
+  --border:   #1e2a3a;
+  --border2:  #2a3a50;
+  --gold:     #f0b429;
+  --gold2:    #ffd166;
+  --green:    #06d6a0;
+  --red:      #ef4444;
+  --blue:     #3b82f6;
+  --purple:   #8b5cf6;
+  --text:     #e2e8f0;
+  --text2:    #94a3b8;
+  --text3:    #4a5568;
+  --pixel:    'Press Start 2P', monospace;
+  --mono:     'Share Tech Mono', monospace;
+  --body:     'Sarabun', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--body); overflow-x: hidden; }
+
+/* scanline overlay */
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:999;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,.08) 2px, rgba(0,0,0,.08) 4px);
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius:2px; }
+
+/* ── HEADER ── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+  position: sticky; top:0; z-index:100;
+}
+.logo { font-family: var(--pixel); font-size: 10px; color: var(--gold); letter-spacing:1px; }
+.logo span { color: var(--text2); font-size:7px; display:block; margin-top:3px; }
+.status-bar { display:flex; gap:10px; align-items:center; }
+.dot { width:7px; height:7px; border-radius:50%; animation: pulse 2s infinite; }
+.dot.green { background:var(--green); box-shadow:0 0 6px var(--green); }
+.dot.gold  { background:var(--gold);  box-shadow:0 0 6px var(--gold); }
+.mode-badge {
+  font-family: var(--mono); font-size:10px; padding:2px 8px;
+  border:1px solid var(--border2); border-radius:2px; color:var(--text2);
+}
+.mode-badge.mock { color:var(--gold); border-color:var(--gold); }
+
+/* ── LAYOUT ── */
+.layout { display:grid; grid-template-columns:1fr 320px; height:calc(100vh - 49px); }
+@media(max-width:768px) { .layout { grid-template-columns:1fr; } .sidebar { display:none; } }
+
+/* ── MAIN ── */
+.main { display:flex; flex-direction:column; overflow:hidden; }
+
+/* AGENTS ROW */
+.agents-row {
+  display:flex; gap:8px; padding:12px 16px;
+  border-bottom:1px solid var(--border);
+  overflow-x:auto; flex-shrink:0;
+}
+.agent-chip {
+  display:flex; align-items:center; gap:6px;
+  padding:5px 12px; border:1px solid var(--border);
+  border-radius:2px; background:var(--bg3);
+  font-family:var(--mono); font-size:11px; cursor:pointer;
+  transition:all .15s; white-space:nowrap; flex-shrink:0;
+}
+.agent-chip:hover { border-color:var(--gold); color:var(--gold); }
+.agent-chip.active { border-color:var(--green); color:var(--green); background:rgba(6,214,160,.07); }
+.agent-chip .icon { font-size:13px; }
+
+/* CHAT */
+.chat-area { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+
+.msg { display:flex; gap:10px; max-width:80%; animation:fadeIn .25s ease; }
+.msg.user { align-self:flex-end; flex-direction:row-reverse; }
+.msg.assistant { align-self:flex-start; }
+
+.avatar {
+  width:28px; height:28px; border-radius:2px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--pixel); font-size:7px;
+}
+.msg.user .avatar     { background:rgba(240,180,41,.15); color:var(--gold); border:1px solid var(--gold); }
+.msg.assistant .avatar { background:rgba(6,214,160,.1); color:var(--green); border:1px solid var(--green); }
+
+.bubble {
+  padding:10px 14px; border-radius:2px;
+  font-size:14px; line-height:1.65;
+  border:1px solid var(--border);
+}
+.msg.user .bubble     { background:rgba(240,180,41,.07); border-color:rgba(240,180,41,.25); color:var(--text); }
+.msg.assistant .bubble { background:var(--bg3); border-color:var(--border2); color:var(--text); }
+
+.bubble pre {
+  font-family:var(--mono); font-size:12px; margin-top:6px;
+  background:var(--bg); padding:8px; border-left:2px solid var(--green);
+  white-space:pre-wrap; word-break:break-word;
+}
+.ts { font-size:10px; color:var(--text3); font-family:var(--mono); margin-top:3px; align-self:flex-end; }
+
+/* typing indicator */
+.typing .bubble { display:flex; gap:5px; align-items:center; padding:12px 16px; }
+.typing .dot-anim {
+  width:6px; height:6px; border-radius:50%; background:var(--green); opacity:.4;
+  animation:blink 1.2s infinite;
+}
+.typing .dot-anim:nth-child(2) { animation-delay:.2s; }
+.typing .dot-anim:nth-child(3) { animation-delay:.4s; }
+
+/* INPUT */
+.input-area {
+  padding:12px 16px; border-top:1px solid var(--border);
+  display:flex; gap:8px; align-items:flex-end; flex-shrink:0;
+  background:var(--bg2);
+}
+#userInput {
+  flex:1; background:var(--bg3); border:1px solid var(--border2);
+  color:var(--text); border-radius:2px; padding:10px 12px;
+  font-family:var(--body); font-size:14px; resize:none; min-height:42px; max-height:120px;
+  outline:none; transition:border-color .15s; line-height:1.5;
+}
+#userInput:focus { border-color:var(--gold); }
+#userInput::placeholder { color:var(--text3); }
+.send-btn {
+  width:42px; height:42px; background:var(--gold); border:none; border-radius:2px;
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+  font-size:16px; flex-shrink:0; transition:opacity .15s;
+}
+.send-btn:hover { opacity:.85; }
+.send-btn:disabled { opacity:.4; cursor:not-allowed; }
+
+/* QUICK COMMANDS */
+.quick-cmds {
+  padding:6px 16px 10px; border-bottom:1px solid var(--border);
+  display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0;
+}
+.quick-btn {
+  font-size:11px; padding:3px 10px; border:1px solid var(--border2);
+  background:transparent; color:var(--text2); border-radius:2px;
+  cursor:pointer; font-family:var(--mono); transition:all .15s;
+}
+.quick-btn:hover { border-color:var(--gold); color:var(--gold); }
+
+/* ── SIDEBAR ── */
+.sidebar {
+  border-left:1px solid var(--border); background:var(--bg2);
+  overflow-y:auto; display:flex; flex-direction:column;
+}
+.panel { border-bottom:1px solid var(--border); padding:12px 14px; }
+.panel-title {
+  font-family:var(--mono); font-size:10px; color:var(--text3);
+  letter-spacing:2px; text-transform:uppercase; margin-bottom:10px;
+  display:flex; align-items:center; gap:6px;
+}
+.panel-title::before { content:'▶'; font-size:7px; color:var(--gold); }
+
+/* PRICE CARD */
+.price-big { font-family:var(--pixel); font-size:14px; color:var(--gold2); letter-spacing:1px; }
+.price-change { font-family:var(--mono); font-size:11px; margin-top:4px; }
+.price-change.up { color:var(--green); }
+.price-change.dn { color:var(--red); }
+
+/* METRICS */
+.metric-row { display:flex; justify-content:space-between; margin:6px 0; }
+.metric-label { font-size:12px; color:var(--text2); }
+.metric-val   { font-family:var(--mono); font-size:12px; color:var(--text); }
+.metric-val.green { color:var(--green); }
+.metric-val.red   { color:var(--red); }
+.metric-val.gold  { color:var(--gold); }
+
+/* PROGRESS BAR */
+.prog-bar { height:4px; background:var(--border); border-radius:1px; margin:4px 0 8px; }
+.prog-fill { height:100%; border-radius:1px; transition:width .5s; }
+.prog-fill.green { background:var(--green); }
+.prog-fill.red   { background:var(--red); }
+.prog-fill.gold  { background:var(--gold); }
+
+/* TRADE LIST */
+.trade-item {
+  display:flex; align-items:center; gap:8px; padding:6px 0;
+  border-bottom:1px solid var(--border); font-size:12px;
+}
+.trade-item:last-child { border-bottom:none; }
+.dir { font-family:var(--pixel); font-size:7px; padding:2px 5px; border-radius:1px; }
+.dir.buy  { background:rgba(6,214,160,.15); color:var(--green); border:1px solid var(--green); }
+.dir.sell { background:rgba(239,68,68,.15);  color:var(--red);   border:1px solid var(--red); }
+.trade-price { color:var(--text2); flex:1; }
+.trade-pnl.pos { color:var(--green); font-family:var(--mono); }
+.trade-pnl.neg { color:var(--red);   font-family:var(--mono); }
+
+/* AGENT STATUS */
+.agent-status { display:flex; align-items:center; gap:8px; padding:5px 0; }
+.agent-name  { font-family:var(--mono); font-size:12px; flex:1; }
+.agent-role  { font-size:11px; color:var(--text3); }
+.status-dot  { width:6px; height:6px; border-radius:50%; background:var(--green); box-shadow:0 0 4px var(--green); }
+
+/* ANIMATIONS */
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes blink { 0%,100%{opacity:.4} 50%{opacity:1} }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+/* WELCOME */
+.welcome {
+  text-align:center; padding:40px 20px; color:var(--text3);
+}
+.welcome .logo-big { font-family:var(--pixel); font-size:16px; color:var(--gold); margin-bottom:10px; }
+.welcome p { font-size:13px; line-height:1.7; max-width:300px; margin:0 auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">9CJ CORP <span>COMMAND CENTER v1.0</span></div>
+  <div class="status-bar">
+    <div class="dot green" id="sysDot"></div>
+    <span id="modeLabel" class="mode-badge mock">MOCK MODE</span>
+    <span style="font-family:var(--mono);font-size:10px;color:var(--text3)" id="clock"></span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- MAIN COLUMN -->
+  <div class="main">
+
+    <!-- AGENTS -->
+    <div class="agents-row">
+      <div class="agent-chip active" onclick="setAgent('ceo')"  id="chip-ceo"><span class="icon">👔</span>CEO</div>
+      <div class="agent-chip"       onclick="setAgent('aria')" id="chip-aria"><span class="icon">📈</span>ARIA</div>
+      <div class="agent-chip"       onclick="setAgent('rex')"  id="chip-rex"><span class="icon">🛡️</span>REX</div>
+      <div class="agent-chip"       onclick="setAgent('nova')" id="chip-nova"><span class="icon">✍️</span>NOVA</div>
+      <div class="agent-chip"       onclick="setAgent('dev')"  id="chip-dev"><span class="icon">💻</span>DEV</div>
+    </div>
+
+    <!-- QUICK COMMANDS -->
+    <div class="quick-cmds">
+      <button class="quick-btn" onclick="quickSend('สถานะระบบทั้งหมด')">สถานะ</button>
+      <button class="quick-btn" onclick="quickSend('วิเคราะห์ราคาทองตอนนี้')">วิเคราะห์ทอง</button>
+      <button class="quick-btn" onclick="quickSend('สรุป PnL วันนี้')">PnL วันนี้</button>
+      <button class="quick-btn" onclick="quickSend('ตรวจ risk ปัจจุบัน')">ตรวจ Risk</button>
+      <button class="quick-btn" onclick="quickSend('เขียนโพสต์ market update')">โพสต์ Market</button>
+    </div>
+
+    <!-- CHAT -->
+    <div class="chat-area" id="chatArea">
+      <div class="welcome">
+        <div class="logo-big">9CJ CORP</div>
+        <p>ระบบพร้อมแล้ว — พิมพ์คำสั่ง หรือกดปุ่มด้านบนเพื่อเริ่ม</p>
+      </div>
+    </div>
+
+    <!-- INPUT -->
+    <div class="input-area">
+      <textarea id="userInput" placeholder="พิมพ์คำสั่งถึง Agent..." rows="1"
+        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- PRICE -->
+    <div class="panel">
+      <div class="panel-title">XAU/USD LIVE</div>
+      <div class="price-big" id="priceDisplay">$2,350.00</div>
+      <div class="price-change up" id="priceChange">▲ +5.20 (+0.22%)</div>
+      <div style="font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:4px" id="priceTime">--:--:--</div>
+    </div>
+
+    <!-- ACCOUNT -->
+    <div class="panel">
+      <div class="panel-title">ACCOUNT</div>
+      <div class="metric-row"><span class="metric-label">Balance</span><span class="metric-val gold">$10,000.00</span></div>
+      <div class="metric-row"><span class="metric-label">Equity</span><span class="metric-val green">$10,234.50</span></div>
+      <div class="metric-row"><span class="metric-label">Daily PnL</span><span class="metric-val green">+$234.50</span></div>
+      <div class="metric-row"><span class="metric-label">Win Rate</span><span class="metric-val">67%</span></div>
+    </div>
+
+    <!-- RISK METER -->
+    <div class="panel">
+      <div class="panel-title">RISK METER</div>
+      <div class="metric-row"><span class="metric-label">Drawdown</span><span class="metric-val green" id="ddVal">3.2%</span></div>
+      <div class="prog-bar"><div class="prog-fill green" id="ddBar" style="width:16%"></div></div>
+      <div class="metric-row"><span class="metric-label">Open Trades</span><span class="metric-val" id="openTrades">1 / 3</span></div>
+      <div class="metric-row"><span class="metric-label">Risk / Trade</span><span class="metric-val">1%</span></div>
+    </div>
+
+    <!-- TRADES -->
+    <div class="panel">
+      <div class="panel-title">RECENT TRADES</div>
+      <div id="tradeList">
+        <div class="trade-item">
+          <span class="dir buy">BUY</span>
+          <span class="trade-price">2348.50</span>
+          <span class="trade-pnl pos">+$45.00</span>
+        </div>
+        <div class="trade-item">
+          <span class="dir sell">SELL</span>
+          <span class="trade-price">2361.20</span>
+          <span class="trade-pnl neg">-$12.00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- AGENTS STATUS -->
+    <div class="panel">
+      <div class="panel-title">AGENTS</div>
+      <div id="agentList">
+        <div class="agent-status"><div class="status-dot"></div><span class="agent-name">CEO</span><span class="agent-role">Orchestrator</span></div>
+        <div class="agent-status"><div class="status-dot"></div><span class="agent-name">ARIA</span><span class="agent-role">Trading</span></div>
+        <div class="agent-status"><div class="status-dot"></div><span class="agent-name">REX</span><span class="agent-role">Risk</span></div>
+        <div class="agent-status"><div class="status-dot"></div><span class="agent-name">NOVA</span><span class="agent-role">Content</span></div>
+        <div class="agent-status"><div class="status-dot"></div><span class="agent-name">DEV</span><span class="agent-role">Developer</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let currentAgent = 'ceo';
+let isLoading = false;
+
+// ── CLOCK ──
+function tick() {
+  const n = new Date();
+  document.getElementById('clock').textContent =
+    n.toLocaleTimeString('th-TH',{hour12:false});
+  document.getElementById('priceTime').textContent =
+    'UPDATED ' + n.toLocaleTimeString('th-TH',{hour12:false});
+}
+setInterval(tick, 1000); tick();
+
+// ── MOCK PRICE TICKER ──
+let mockPrice = 2350.00;
+function tickPrice() {
+  mockPrice += (Math.random() - 0.49) * 1.5;
+  mockPrice = Math.max(2300, Math.min(2400, mockPrice));
+  const change = mockPrice - 2350;
+  const pct = (change / 2350 * 100).toFixed(2);
+  document.getElementById('priceDisplay').textContent = '$' + mockPrice.toFixed(2);
+  const el = document.getElementById('priceChange');
+  if (change >= 0) {
+    el.textContent = '▲ +' + change.toFixed(2) + ' (+' + pct + '%)';
+    el.className = 'price-change up';
+  } else {
+    el.textContent = '▼ ' + change.toFixed(2) + ' (' + pct + '%)';
+    el.className = 'price-change dn';
+  }
+}
+setInterval(tickPrice, 3000);
+
+// ── AGENT SWITCH ──
+function setAgent(name) {
+  currentAgent = name;
+  document.querySelectorAll('.agent-chip').forEach(c => c.classList.remove('active'));
+  document.getElementById('chip-' + name).classList.add('active');
+}
+
+// ── QUICK SEND ──
+function quickSend(text) {
+  document.getElementById('userInput').value = text;
+  sendMessage();
+}
+
+// ── AUTO RESIZE TEXTAREA ──
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// ── KEY HANDLER ──
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+// ── ADD MESSAGE TO CHAT ──
+function addMsg(role, content) {
+  const area = document.getElementById('chatArea');
+  // ลบ welcome ถ้ายังอยู่
+  const w = area.querySelector('.welcome');
+  if (w) w.remove();
+
+  const now = new Date().toLocaleTimeString('th-TH',{hour12:false});
+  const isUser = role === 'user';
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+
+  // format content — detect multi-line → pre
+  const hasNewlines = content.includes('\n');
+  const contentHtml = hasNewlines
+    ? '<pre>' + escHtml(content) + '</pre>'
+    : escHtml(content);
+
+  div.innerHTML = `
+    <div class="avatar">${isUser ? 'YOU' : currentAgent.toUpperCase().slice(0,3)}</div>
+    <div>
+      <div class="bubble">${contentHtml}</div>
+      <div class="ts">${now}</div>
+    </div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  return div;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── TYPING INDICATOR ──
+function showTyping() {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg assistant typing';
+  div.id = 'typingIndicator';
+  div.innerHTML = `
+    <div class="avatar">${currentAgent.toUpperCase().slice(0,3)}</div>
+    <div><div class="bubble">
+      <div class="dot-anim"></div>
+      <div class="dot-anim"></div>
+      <div class="dot-anim"></div>
+    </div></div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+function removeTyping() {
+  const t = document.getElementById('typingIndicator');
+  if (t) t.remove();
+}
+
+// ── SEND MESSAGE ──
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text || isLoading) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  addMsg('user', text);
+  showTyping();
+
+  try {
+    const res = await fetch(API + '/chat', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({message: text})
+    });
+    const json = await res.json();
+    removeTyping();
+    if (json.success) {
+      addMsg('assistant', json.data);
+    } else {
+      addMsg('assistant', '⚠️ Error: ' + (json.detail || 'ไม่ทราบสาเหตุ'));
+    }
+  } catch(err) {
+    removeTyping();
+    addMsg('assistant',
+      '⚠️ ไม่สามารถเชื่อมต่อ server ได้\n' +
+      'ตรวจสอบว่า FastAPI กำลังรันอยู่:\n' +
+      'uvicorn api.main:app --reload --port 8000');
+  }
+
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+  input.focus();
+}
+
+// ── HEALTH CHECK ──
+async function checkHealth() {
+  try {
+    const r = await fetch(API + '/health');
+    const j = await r.json();
+    const badge = document.getElementById('modeLabel');
+    if (j.mock_mode) {
+      badge.textContent = 'MOCK MODE';
+      badge.className = 'mode-badge mock';
+    } else {
+      badge.textContent = 'LIVE MODE';
+      badge.className = 'mode-badge';
+      badge.style.color = 'var(--green)';
+      badge.style.borderColor = 'var(--green)';
+    }
+  } catch {}
+}
+checkHealth();
+
+// ── LOAD TRADES ──
+async function loadTrades() {
+  try {
+    const r = await fetch(API + '/trades');
+    const j = await r.json();
+    if (!j.success || !j.data.length) return;
+    const list = document.getElementById('tradeList');
+    list.innerHTML = j.data.map(t => `
+      <div class="trade-item">
+        <span class="dir ${t.direction?.toLowerCase()}">${t.direction || '?'}</span>
+        <span class="trade-price">${t.entry?.toFixed(2) || '-'}</span>
+        <span class="trade-pnl ${t.pnl >= 0 ? 'pos' : 'neg'}">${t.pnl >= 0 ? '+' : ''}$${t.pnl?.toFixed(2) || '0.00'}</span>
+      </div>`).join('');
+  } catch {}
+}
+loadTrades();
+</script>
+</body>
+</html>
